@@ -58,7 +58,7 @@ async function boot() {
 
 /* ---------- state ---------- */
 const st = { tab: 'scan', exam: null, edit: null, tpl: null, queue: [], cur: 0, work: null, view: null, zoom: false, all: false };
-const busy = () => st.edit || st.tpl || st.view || st.queue.length || st.work;   // do not redraw under the teacher's hands
+const busy = () => st.live || st.edit || st.tpl || st.view || st.queue.length || st.work;   // do not redraw under the teacher's hands
 const TABS = { scan: 'ตรวจ', exams: 'ชุดข้อสอบ', templates: 'แม่แบบ', results: 'คะแนน' };
 const byTime = o => Object.entries(o).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
 const recs = e => Object.entries(data.results[e]?.recs || {}).filter(r => r[1]);
@@ -123,6 +123,7 @@ function scanView() {
   <p>${ex.n} ข้อ แม่แบบ “${esc(data.templates[ex.tpl].name)}” ตรวจแล้ว ${n}${left ? ' จาก ' + left : ''} คน</p>
   ${ex.key.slice(0, ex.n).filter(Boolean).length < ex.n ? `<p class="note">ยังไม่ได้ตั้งเฉลย ${ex.n - ex.key.slice(0, ex.n).filter(Boolean).length} ข้อ ข้อเหล่านั้นจะยังไม่ถูกคิดคะแนน</p>` : ''}
   <div class="row">${pickFile('scan', 'ถ่ายรูปกระดาษคำตอบ', { cam: 1, cls: 'main big' })}${pickFile('scan', 'เลือกหลายรูปจากคลังภาพ', { many: 1, cls: 'big' })}</div>
+  <div><button class="main big" data-act="live">เปิดกล้องตรวจต่อเนื่อง</button><p class="mute" style="margin-top:6px">เปิดกล้องค้างไว้แล้ววางกระดาษทีละแผ่น แอปอ่านและบันทึกให้เอง</p></div>
   <div class="info">ถ้ากระดาษมีสี่เหลี่ยมดำที่มุม ให้เห็นครบทั้ง 4 จุด ถ้าไม่มี ให้วางบนพื้นสีเข้มและเห็นครบทั้งแผ่น หลีกเลี่ยงเงามือ จะวางแนวตั้งหรือแนวนอนก็ได้</div>
   ${ex.demo ? '<div class="row"><button data-act="demoScan">ตรวจแผ่นตัวอย่าง 3 แผ่น</button></div>' : ''}`}</div>`;
 }
@@ -323,14 +324,14 @@ async function demo() {
   if (!e) put('exams', st.exam, { name: 'ชุดตัวอย่าง', tpl: id, n: 40, pts: 1, key: [...'1332313110023011103330230201000312331103'], roster: '00101 นักเรียนตัวอย่าง หนึ่ง\n00102 นักเรียนตัวอย่าง สอง\n00103 นักเรียนตัวอย่าง สาม', demo: 1, t: Date.now() });
   st.tab = 'scan'; await scan(['sample-1.jpg', 'sample-2.jpg', 'sample-3.jpg']);
 }
-const closeAll = () => { st.edit = st.tpl = st.view = st.corner = null; };
+const closeAll = () => { window.ExamLive?.stop(); st.edit = st.tpl = st.view = st.corner = null; };
 let xl;
 const loadX = () => xl ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xl = null; no(); }; document.head.append(s); });
 const table = id => [['เลขประจำตัว', 'ชื่อ', 'ข้อที่ถูก', 'คะแนน', 'คะแนนเต็ม'], ...sorted(id).map(r => [r.id, r.name, r.g.ok, r.g.pts, r.g.max])];
 
 const act = {
   tab(v) { if (st.queue.length && v !== 'scan' && v !== st.tab) toast('ยังมีแผ่นที่ไม่ได้บันทึก กลับมาที่แท็บตรวจได้'); closeAll(); st.tab = v; render(); scrollTo(0, 0); },
-  goTpl() { act.tab('templates'); }, demo, demoScan: () => demo(),
+  goTpl() { act.tab('templates'); }, live() { window.ExamLive.open(); }, liveEnd() { window.ExamLive.end(); }, liveUndo() { window.ExamLive.undo(); }, liveTorch() { window.ExamLive.torch(); }, demo, demoScan: () => demo(),
   cancel() { closeAll(); render(); scrollTo(0, 0); },
   del(v, el) {
     if (el.dataset.k === 'templates' && Object.values(data.exams).some(e => e.tpl === v)) return toast('แม่แบบนี้ยังมีชุดข้อสอบใช้อยู่ ลบชุดข้อสอบก่อน');
@@ -432,6 +433,8 @@ main.addEventListener('change', e => {
     render();
   }
 });
+/* what the live camera (live.js) needs */
+window.ExamApp = { st, data, main, esc, toast, render, prepared, fill, doubts, grade, right, recs, same, uid, putRec };
 /* keep an unsaved answer key across a page update; photos cannot be kept */
 window.claude?.hot?.snapshot?.(() => ({ tab: st.tab, exam: st.exam, edit: st.edit }));
 const start = d => { if (d?.tab) { st.tab = d.tab; st.exam = d.exam; st.edit = d.edit; } render(); boot(); };

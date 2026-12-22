@@ -346,11 +346,12 @@ const OMR = (() => {
   /* ---------- aligning a photo to the template ---------- */
   function ncc(A, ax, ay, B, bx, by, n, m) {
     let sa = 0, sb = 0, aa = 0, bb = 0, ab = 0; const a = A.d, b = B.d;
-    for (let y = 0; y < m; y++) {
+    const st = m >= 56 && n >= 56 ? 2 : 1;       // big patches: every other row is plenty and twice as fast
+    for (let y = 0; y < m; y += st) {
       let i = (ay + y) * A.w + ax, j = (by + y) * B.w + bx;
       for (let x = 0; x < n; x++, i++, j++) { const p = a[i], q = b[j]; sa += p; sb += q; aa += p * p; bb += q * q; ab += p * q; }
     }
-    const N = n * m, va = aa - sa * sa / N, vb = bb - sb * sb / N;
+    const N = n * Math.ceil(m / st), va = aa - sa * sa / N, vb = bb - sb * sb / N;
     return va < 1e-6 * N || vb < 1e-6 * N ? -1 : (ab - sa * sb / N) / Math.sqrt(va * vb);
   }
   function shift(A, x, y, B, n, m, R, cx = 0, cy = 0) {
@@ -405,16 +406,17 @@ const OMR = (() => {
   }
   const mul = (A, B) => [0, 1, 2].flatMap(r => [0, 1, 2].map(c => A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]));
   /* returns H (template -> photo), score (1 or more: trust it), and leftover local shifts for curled paper */
-  function align(ref, h, g, corners, blocks) {
+  function align(ref, h, g, corners, blocks, turn) {
     const at = (H, w) => ink(warp(g, H, w, Math.round(h * w / W), W / w));
     let best = null;
     for (let r = 0; r < 4; r++) {
+      if (turn !== undefined && r !== turn) continue;   // live camera: keep the way round that worked last time
       const H = homography(rect(h), [0, 1, 2, 3].map(i => corners[(i + r) % 4]));
       const P = pyramid(at(H, 500)), T = ref[125], p = P[125], mx = 9;
       const s = shift(T, mx, mx, p, T.w - 2 * mx, Math.min(T.h, p.h) - 2 * mx, mx);
-      if (!best || s.s > best.s.s) best = { s, H, P };
+      if (!best || s.s > best.s.s) best = { s, H, P, r };
     }
-    let { H, P } = best, c = [best.s.dx, best.s.dy];
+    const way = best.r; let { H, P } = best, c = [best.s.dx, best.s.dy];
     for (const [w, n, R, nx, ny, tol] of [[125, 40, 4, 4, 6, 1.6], [250, 44, 5, 6, 9, 1.6], [500, 56, 5, 8, 11, 1.8]]) {
       const T = ref[w], p = P[w], D = robust(patches(T, p, n, R, nx, ny, c[0], c[1]), tol, T.w, T.h);
       const k = W / w;
@@ -441,7 +443,7 @@ const OMR = (() => {
       const v = shift(T, X, Y, p, n, m, 1, X2 - X, Y2 - Y).s; all++; if (v > .35) hit++;
     }
     const rings = all ? hit / all : 0;
-    return { H, score: Math.min(page / .58, rings / .68), page, rings, local: L };
+    return { H, turn: way, score: Math.min(page / .58, rings / .68), page, rings, local: L };
   }
   function localShift(L, x, y) {
     let sw = .15, sx = 0, sy = 0;
@@ -470,8 +472,8 @@ const OMR = (() => {
     return levels(ink(warp(g, homography(rect(h), corners), W, h)), blocks, null).map(v => { const m = med(v); return v.map(x => +Math.min(x, m + .12).toFixed(3)); });
   }
   /* full read. sens: -1 strict .. 1 sensitive */
-  function read(g, tpl, corners, sens = 0, alts = []) {
-    let a = align(tpl.ref, tpl.h, g, corners, tpl.blocks);
+  function read(g, tpl, corners, sens = 0, alts = [], turn) {
+    let a = align(tpl.ref, tpl.h, g, corners, tpl.blocks, turn);
     if (a.score < 1.05) for (const c of alts) { const b = align(tpl.ref, tpl.h, g, c, tpl.blocks); if (b.score > a.score + .02) a = b; if (a.score > 1.1) break; }
     const flat = warp(g, a.H, W, tpl.h), lv = levels(ink(flat), tpl.blocks, a.local);
     const all = [];
@@ -492,7 +494,7 @@ const OMR = (() => {
       else id.push(...list.map(j => ({ ...j, digit: j.a.length === 1 ? (j.a[0] + b.zero) % 10 : null })));
     });
     q.sort((x, y) => x.n - y.n);
-    return { q, id, H: a.H, score: a.score, page: a.page, rings: a.rings, flat, local: a.local, T, v };
+    return { q, id, H: a.H, turn: a.turn, score: a.score, page: a.page, rings: a.rings, flat, local: a.local, T, v };
   }
   /* a: chosen options; flag: '' | 'blank' | 'multi' | 'faint' | 'erased' */
   function judge(x, T) {
@@ -502,6 +504,6 @@ const OMR = (() => {
     if (s < t * .55) return { a: [i], flag: 'erased' };
     return { a: o.filter(p => p[0] >= Math.max(T * .85, t * .55)).map(p => p[1]).sort((p, q) => p - q), flag: 'multi' };
   }
-  return { W, gray, resize, findPage, findMarks, frame, order, detect, pageHeight, refMap, refInk, base, read, centre, warp, homography, rect, apply, localShift, ink };
+  return { W, gray, resize, findPage, findMarks, findEdges, frame, order, detect, pageHeight, refMap, refInk, base, read, centre, warp, homography, rect, apply, localShift, ink };
 })();
 if (typeof module !== 'undefined') module.exports = OMR;
