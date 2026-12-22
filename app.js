@@ -123,7 +123,7 @@ function scanView() {
   <p>${ex.n} ข้อ แม่แบบ “${esc(data.templates[ex.tpl].name)}” ตรวจแล้ว ${n}${left ? ' จาก ' + left : ''} คน</p>
   ${ex.key.slice(0, ex.n).filter(Boolean).length < ex.n ? `<p class="note">ยังไม่ได้ตั้งเฉลย ${ex.n - ex.key.slice(0, ex.n).filter(Boolean).length} ข้อ ข้อเหล่านั้นจะยังไม่ถูกคิดคะแนน</p>` : ''}
   <div class="row">${pickFile('scan', 'ถ่ายรูปกระดาษคำตอบ', { cam: 1, cls: 'main big' })}${pickFile('scan', 'เลือกหลายรูปจากคลังภาพ', { many: 1, cls: 'big' })}</div>
-  <div class="info">วางกระดาษบนพื้นสีเข้ม ให้เห็นครบทั้งสี่มุม และหลีกเลี่ยงเงามือ จะวางแนวตั้งหรือแนวนอนก็ได้</div>
+  <div class="info">ถ้ากระดาษมีสี่เหลี่ยมดำที่มุม ให้เห็นครบทั้ง 4 จุด ถ้าไม่มี ให้วางบนพื้นสีเข้มและเห็นครบทั้งแผ่น หลีกเลี่ยงเงามือ จะวางแนวตั้งหรือแนวนอนก็ได้</div>
   ${ex.demo ? '<div class="row"><button data-act="demoScan">ตรวจแผ่นตัวอย่าง 3 แผ่น</button></div>' : ''}`}</div>`;
 }
 const FLAG = { multi: 'ตอบมากกว่าหนึ่งข้อ', faint: 'รอยจางมาก', erased: 'มีรอยลบอีกข้อ', blank: 'ไม่ได้ตอบ' };
@@ -140,9 +140,9 @@ function review() {
   return `<div class="stackv">${head}
   ${nClean > 1 ? `<div class="info row"><span class="grow">มี ${nClean} แผ่นที่อ่านได้ชัดและมีเลขประจำตัวครบ</span><button data-act="saveClean">บันทึก ${nClean} แผ่นนี้เลย</button></div>` : ''}
   <div class="two"><div class="stackv" style="gap:10px"><div class="stage" id="stage"><div style="width:${st.zoom ? 220 : 100}%"><canvas id="cv"></canvas></div></div>
-  <div class="row"><button data-act="zoom">${st.zoom ? 'ย่อรูป' : 'ขยายรูป'}</button><button data-act="recorner">ปรับมุมกระดาษ</button></div><small>วงเขียวคือถูก วงแดงคือผิด วงเหลืองคือข้อที่ควรดู เส้นประคือเฉลย</small></div>
+  <div class="row"><button data-act="zoom">${st.zoom ? 'ย่อรูป' : 'ขยายรูป'}</button><button data-act="recorner">ปรับมุม</button></div><small>วงเขียวคือถูก วงแดงคือผิด วงเหลืองคือข้อที่ควรดู เส้นประคือเฉลย</small></div>
   <div class="stackv">
-  ${low(it) ? `<div class="note"><b>รูปนี้วางทับแม่แบบได้ไม่สนิท</b><p>อาจเป็นกระดาษคนละแบบ หรือหามุมกระดาษผิด ลองกด “ปรับมุมกระดาษ” หรือถ่ายใหม่ก่อนบันทึก</p><label class="row" style="margin-top:8px"><input type="checkbox" id="sure" data-ch="sure" ${it.sure ? 'checked' : ''}> ดูรูปแล้ว วงตรงตำแหน่ง</label></div>` : ''}
+  ${low(it) ? `<div class="note"><b>รูปนี้วางทับแม่แบบได้ไม่สนิท</b><p>อาจเป็นกระดาษคนละแบบ หรือหามุมผิด ลองกด “ปรับมุม” หรือถ่ายใหม่ก่อนบันทึก</p><label class="row" style="margin-top:8px"><input type="checkbox" id="sure" data-ch="sure" ${it.sure ? 'checked' : ''}> ดูรูปแล้ว วงตรงตำแหน่ง</label></div>` : ''}
   <div><div class="score">${s.pts}<small> / ${s.max} คะแนน</small></div><p class="mute">ถูก ${s.ok} จาก ${s.of} ข้อ${blanks ? ` ไม่ได้ตอบ ${blanks} ข้อ` : ''}</p></div>
   <div class="row"><label class="grow">เลขประจำตัว<input id="sid" data-in="sid" inputmode="numeric" autocomplete="off" value="${esc(it.id)}"></label><label class="grow">ชื่อ<input id="sname" data-in="sname" autocomplete="off" value="${esc(it.name)}"></label></div>
   <div id="idnote">${idNote(it, c)}</div>
@@ -154,13 +154,13 @@ function review() {
 const idNote = (it, c = clash(it)) => c ? `<p class="note">เลขนี้มีคะแนนอยู่แล้ว${c[1].name ? ' (' + esc(c[1].name) + ')' : ''}</p>` : !/^\d+$/.test(it.id) ? '<p class="note">อ่านเลขประจำตัวไม่ครบ กรอกเองได้ในช่องด้านบน</p>' : '';
 
 function cornerView() {
-  return `<div class="stackv"><h2>ลากจุดทั้งสี่ให้ตรงมุมกระดาษ</h2><p>${st.corner.ok ? 'แอปหามุมให้แล้ว ตรวจดูว่าตรงหรือไม่' : 'แอปหามุมกระดาษได้ไม่ชัด ช่วยลากให้ตรงก่อนไปต่อ'}</p>
+  return `<div class="stackv"><h2>${st.corner.marks ? 'ให้จุดทั้งสี่อยู่กลางสี่เหลี่ยมดำ' : 'ลากจุดทั้งสี่ให้ตรงมุมกระดาษ'}</h2><p>${st.corner.marks ? (st.corner.found ? 'พบสี่เหลี่ยมดำครบ 4 มุมแล้ว ตรวจดูว่าตรงหรือไม่' : 'ลากแต่ละจุดไปวางกลางสี่เหลี่ยมดำ') : st.corner.ok ? 'ไม่พบสี่เหลี่ยมดำครบ 4 มุม จึงใช้ขอบกระดาษแทน ตรวจดูว่าตรงหรือไม่' : 'แอปหามุมได้ไม่ชัด ถ้ากระดาษมีสี่เหลี่ยมดำให้กด “ใช้สี่เหลี่ยมดำ” ถ้าไม่มีให้ลากไปที่มุมกระดาษ'}</p>
   <div class="stage" style="max-width:640px;max-height:none"><div><canvas id="cv"></canvas><svg id="ov"></svg></div></div>
-  <div class="row"><button class="main" data-act="cornerOk">ใช้มุมนี้</button><button data-act="rot">หมุนรูป</button><button data-act="cornerFull">ใช้ทั้งรูป</button><button data-act="cancel">ยกเลิก</button></div></div>`;
+  <div class="row"><button class="main" data-act="cornerOk">ใช้มุมนี้</button><button data-act="rot">หมุนรูป</button><button data-act="cornerMode">${st.corner.marks ? 'ใช้ขอบกระดาษ' : 'ใช้สี่เหลี่ยมดำ'}</button><button data-act="cancel">ยกเลิก</button></div></div>`;
 }
 function tplList() {
   const l = byTime(data.templates);
-  return `<div class="stackv"><div><h2>เพิ่มแม่แบบจากกระดาษคำตอบเปล่า</h2><p>ใช้แผ่นที่ยังไม่มีรอยฝน วางให้เรียบบนพื้นสีเข้ม แล้วถ่ายจากด้านบนตรง ๆ</p></div>
+  return `<div class="stackv"><div><h2>เพิ่มแม่แบบจากกระดาษคำตอบเปล่า</h2><p>ใช้แผ่นที่ยังไม่มีรอยฝน วางให้เรียบแล้วถ่ายจากด้านบนตรง ๆ ให้เห็นสี่เหลี่ยมดำครบ 4 มุม กระดาษที่ไม่มีสี่เหลี่ยมดำก็ใช้ได้ แต่ต้องเห็นขอบครบทั้งแผ่น</p></div>
   <div class="row">${pickFile('tpl', 'ถ่ายรูปแม่แบบ', { cam: 1, cls: 'main big' })}${pickFile('tpl', 'เลือกรูปจากคลังภาพ', { cls: 'big' })}<button class="big" data-act="demo">ลองด้วยแผ่นตัวอย่าง</button></div>
   ${l.length ? `<ul class="list">${l.map(([k, t]) => { const used = Object.values(data.exams).filter(e => e.tpl === k).length; return `<li class="item"><div><h3>${esc(t.name)}</h3><small>${maxQ(t)} ข้อ ${t.blocks.some(b => b.kind === 'id') ? 'มีช่องฝนเลขประจำตัว' : 'กรอกเลขประจำตัวเอง'} ใช้ใน ${used} ชุดข้อสอบ</small></div><div class="row"><button data-act="editTpl" data-v="${esc(k)}">แก้ไข</button><button data-act="del" data-k="templates" data-v="${esc(k)}">ลบ</button></div></li>`; }).join('')}</ul>` : ''}</div>`;
 }
@@ -283,7 +283,7 @@ async function working(label, of, fn) { st.work = { label, of, at: 0 }; render()
 async function openTpl(src, name = '') {
   await working('กำลังหามุมกระดาษ', 1, async () => {
     const g = await loadGray(src), p = OMR.findPage(g);
-    st.corner = { g, c: p.corners, ok: p.ok, done: c => working('กำลังหาวงคำตอบ', 1, async () => {
+    st.corner = { g, c: p.marks || p.corners, marks: !!p.marks, found: !!p.marks, ok: p.ok, done: c => working('กำลังหาวงคำตอบ', 1, async () => {
       const d = OMR.detect(g, c), flat = OMR.warp(g, OMR.homography(OMR.rect(d.h), c), 1000, d.h);
       st.tpl = { id: uid(), g, c, h: d.h, flat, blocks: d.blocks, sel: 0, letters: 'th', name };
     }) };
@@ -338,8 +338,11 @@ const act = {
     drop(el.dataset.k, v); if (el.dataset.k === 'exams' && data.results[v]) drop('results', v); render();
   },
   rot() { const c = st.corner, g = c.g, o = { w: g.h, h: g.w, d: new Uint8ClampedArray(g.d.length) }; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) o.d[x * o.w + (g.h - 1 - y)] = g.d[y * g.w + x]; Object.assign(g, o); c.c = OMR.order(c.c.map(([x, y]) => [o.w - y, x])); render(); },
-  cornerFull() { const { g } = st.corner; st.corner.c = [[0, 0], [g.w, 0], [g.w, g.h], [0, g.h]]; drawCorners(); },
-  async cornerOk() { const { c, done } = st.corner; st.corner = null; await done(c); scrollTo(0, 0); },
+  cornerMode() {                       // swap between the black squares and the paper edges
+    const c = st.corner, { g } = c, p = OMR.findPage(g), i = g.w * .08;
+    c.marks = !c.marks; c.found = !!p.marks; c.c = c.marks ? p.marks || [[i, i], [g.w - i, i], [g.w - i, g.h - i], [i, g.h - i]] : p.edges; render();
+  },
+  async cornerOk() { const { c, done, marks } = st.corner; st.corner = null; await done(marks ? OMR.frame(OMR.order(c)) : c); scrollTo(0, 0); },
   sel(v) { st.tpl.sel = +v; render(); },
   addB() { const t = st.tpl, w = t.blocks[0]?.bw || 24, h = t.blocks[0]?.bh || 24; t.blocks.push({ xs: [0, 1, 2, 3].map(i => 400 + i * w * 1.5), ys: Array.from({ length: 10 }, (_, i) => t.h * .35 + i * h * 1.5), bw: w, bh: h, man: 1, kind: 'q', dir: 'row', start: Math.max(0, ...t.blocks.filter(b => b.kind === 'q').map(b => b.start + (b.dir === 'row' ? b.ys.length : b.xs.length) - 1)) + 1, zero: 0 }); t.sel = t.blocks.length - 1; render(); },
   delB() { st.tpl.blocks.splice(st.tpl.sel, 1); st.tpl.sel = 0; renum(); render(); }, renum() { renum(); render(); },
@@ -366,7 +369,7 @@ const act = {
   async recorner() {
     const it = st.queue[st.cur], ex = data.exams[st.exam], g = await loadGray(it.f), p = OMR.findPage(g), tpl = await prepared(ex.tpl);
     const H = it.r.H, c = low(it) ? p.corners : OMR.order(OMR.rect(tpl.h).map(q => OMR.apply(H, ...q)));
-    st.corner = { g, c, ok: p.ok, done: c => working('กำลังอ่านใหม่', 1, async () => { const name = it.name, id = it.id; fill(it, OMR.read(g, tpl, c), ex); if (!it.id) { it.id = id; it.name = name; } }) }; render(); scrollTo(0, 0);
+    st.corner = { g, c: p.marks || c, marks: !!p.marks, found: !!p.marks, ok: p.ok, done: c => working('กำลังอ่านใหม่', 1, async () => { const name = it.name, id = it.id; fill(it, OMR.read(g, tpl, c), ex); if (!it.id) { it.id = id; it.name = name; } }) }; render(); scrollTo(0, 0);
   },
   view(v) { const r = sorted(st.exam).find(r => r.rid === v); st.view = { rid: v, id: r.id, name: r.name, ans: [...r.ans] }; render(); scrollTo(0, 0); },
   vans(_, el) { const { i, o } = el.dataset, a = st.view.ans; a[i] = a[i] === o ? '' : o; render(); },
