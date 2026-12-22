@@ -28,9 +28,10 @@ Settings → Pages → Source เลือก **Deploy from a branch** → branc
 
 1. เปิด <https://console.firebase.google.com> สร้างโปรเจกต์ใหม่ (ไม่ต้องเปิด Google Analytics)
 2. **Authentication** → Get started → Sign-in method → เปิด **Google** จากนั้น Settings → Authorized domains → เพิ่มโดเมนของเว็บนี้ เช่น `arm08672-cloud.github.io`
-3. **Firestore Database** → Create database → เลือกที่ตั้งใกล้ไทย เช่น `asia-southeast1` → เริ่มแบบ **production mode**
+3. **Firestore Database** → Create database → เลือกที่ตั้งใกล้ไทย เช่น `asia-southeast3` (กรุงเทพฯ) → เริ่มแบบ **production mode**
 4. แท็บ **Rules** → วางเนื้อหาจากไฟล์ `firestore.rules` ทั้งหมด → Publish (ขั้นนี้คือสิ่งที่กันคนอื่นเห็นข้อมูล ห้ามข้าม)
 5. Project settings → Your apps → เพิ่ม Web app → คัดลอกค่า `firebaseConfig` ไปแทน `null` ใน `config.js`
+6. ถ้าต้องการปุ่ม **ส่งไป Google Sheets** ให้เลือกโปรเจกต์เดียวกันที่ <https://console.cloud.google.com/apis/library/sheets.googleapis.com> แล้วกด **Enable** ครั้งแรกที่ครูแต่ละคนส่งชีต Google จะขอสิทธิ์เฉพาะไฟล์ที่แอปนี้สร้าง แอปมองไม่เห็นไฟล์อื่นใน Drive
 
 ## โครงสร้าง
 
@@ -42,7 +43,7 @@ Settings → Pages → Source เลือก **Deploy from a branch** → branc
 | `sheet.js` | สร้างกระดาษคำตอบ PDF และแม่แบบ |
 | `roster.js` | นำเข้ารายชื่อจาก Excel |
 | `analysis.js` | ค่าความยากง่ายและอำนาจจำแนก |
-| `cloud.js`, `config.js`, `firestore.rules` | เก็บข้อมูลบน Firebase |
+| `cloud.js`, `config.js`, `firestore.rules` | เก็บข้อมูลบน Firebase และส่งคะแนนไป Google Sheets |
 | `omr.js` | หามุมกระดาษ เรียนรู้แม่แบบ จัดแนวรูป อ่านรอยฝน |
 | `sample-*.jpg` | รูปจำลองสำหรับปุ่มทดลอง |
 | `tests/` | สร้างรูปจำลองและวัดความแม่นยำ |
