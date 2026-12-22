@@ -269,9 +269,10 @@ function itemView(id, R) {
   const a = analyse(id, R), L = a.items.map((x, i) => x && { ...x, i }).filter(Boolean), ok = L.filter(x => x.verdict === 'ใช้ได้').length, list = st.weak ? L.filter(x => x.verdict !== 'ใช้ได้') : L; if (!L.length) return '';
   return `<div class="stackv" style="gap:12px"><div><h2>วิเคราะห์ข้อสอบรายข้อ</h2><p>${a.N < 4 ? 'ต้องมีผลอย่างน้อย 4 คนจึงคิดค่าอำนาจจำแนกได้' : `ใช้ได้ ${ok} จาก ${L.length} ข้อ`}</p></div>
   ${a.N >= 4 && a.N < 30 ? `<p class="note">มีผู้สอบ ${a.N} คน ค่าที่ได้ยังแกว่งมาก ควรมีอย่างน้อย 30 คนก่อนตัดสินคุณภาพข้อสอบ</p>` : ''}
+  ${a.N >= 4 ? (st.rep ? `<div class="info stackv" style="gap:12px" id="rep"><div class="row"><label style="flex:0 1 110px">ตารางที่<input id="rno" data-in="rno" value="${esc(st.rep.no)}"></label><label class="grow">ชื่อแบบทดสอบ<input id="rtitle" data-in="rtitle" value="${esc(st.rep.title)}"></label></div><div class="row"><button class="main" data-act="repGo">ดาวน์โหลด PDF</button><button data-act="repNo">ยกเลิก</button></div></div>` : '<div class="row"><button class="main" data-act="rep">ส่งออก PDF</button></div>') : ''}
   <label class="row"><input type="checkbox" id="weak" data-ch="weak" ${st.weak ? 'checked' : ''}> แสดงเฉพาะข้อที่ควรดู</label>
   <table id="items"><thead><tr><th>ข้อ</th><th>ความยากง่าย (p)</th><th>อำนาจจำแนก (r)</th><th>สรุป</th></tr></thead><tbody>${list.map(x => `<tr><td><b>${x.i + 1}</b></td><td><b>${x.p.toFixed(2)}</b> ${x.level}<i class="pb" style="--v:${x.p * 100}%"></i></td><td><b>${x.r === null ? '–' : x.r.toFixed(2)}</b> ${x.r === null ? '' : x.power}</td><td class="${x.verdict === 'ใช้ได้' ? 'good' : x.r === null ? '' : 'weak'}">${x.verdict}</td></tr>`).join('')}</tbody></table>
-  <details><summary>เกณฑ์และวิธีคิด</summary><p><b>ค่าความยากง่าย (p)</b> คือสัดส่วนผู้ตอบถูกจากทุกคน ค่ามากแปลว่าง่าย ช่วงที่เหมาะคือ 0.20–0.80</p><p><b>ค่าอำนาจจำแนก (r)</b> คือสัดส่วนที่ตอบถูกของกลุ่มคะแนนสูงลบด้วยกลุ่มคะแนนต่ำ ควรได้ 0.20 ขึ้นไป ชุดนี้ใช้กลุ่มละ ${a.k} คน (${a.share === .5 ? 'ครึ่งหนึ่ง เพราะผู้สอบไม่ถึง 40 คน' : '27% ของผู้สอบ'}) ถ้าคะแนนเท่ากันตรงเส้นแบ่ง แอปเฉลี่ยน้ำหนักให้ทุกคนที่คะแนนเท่ากัน</p><p>ค่า r ติดลบแปลว่าคนคะแนนต่ำตอบถูกมากกว่าคนคะแนนสูง ให้ตรวจเฉลยข้อนั้นก่อน</p></details></div>`;
+  <details><summary>เกณฑ์และวิธีคิด</summary><p><b>ค่าความยากง่าย (p)</b> = (H + L) ÷ ${2 * a.k} ค่ามากแปลว่าง่าย ช่วงที่เหมาะคือ 0.20–0.80</p><p><b>ค่าอำนาจจำแนก (r)</b> = (H − L) ÷ ${a.k} ควรได้ 0.20 ขึ้นไป</p><p>H และ L คือจำนวนคนที่ตอบถูกในกลุ่มคะแนนสูงและกลุ่มคะแนนต่ำ ชุดนี้ใช้กลุ่มละ ${a.k} คน (${a.share === .5 ? 'ครึ่งหนึ่ง เพราะผู้สอบไม่ถึง 40 คน' : '27% ของผู้สอบ'}) ถ้าคะแนนเท่ากัน เรียงตามเลขประจำตัว</p><p>ค่า r ติดลบแปลว่าคนคะแนนต่ำตอบถูกมากกว่าคนคะแนนสูง ให้ตรวจเฉลยข้อนั้นก่อน</p></details></div>`;
 }
 const sorted = id => recs(id).map(([rid, r]) => { const ans = r.a.split(','); return { rid, id: r.id, name: r.name || nameOf(data.exams[id], r.id), ans, g: grade(data.exams[id], ans) }; }).sort((a, b) => (+a.id || 1e15) - (+b.id || 1e15));
 
@@ -386,7 +387,7 @@ async function demo() {
   if (!e) put('exams', st.exam, { name: 'ชุดตัวอย่าง', tpl: id, n: 40, pts: 1, key: [...'1332313110023011103330230201000312331103'], roster: '00101 นักเรียนตัวอย่าง หนึ่ง\n00102 นักเรียนตัวอย่าง สอง\n00103 นักเรียนตัวอย่าง สาม', demo: 1, t: Date.now() });
   st.tab = 'scan'; await scan(['sample-1.jpg', 'sample-2.jpg', 'sample-3.jpg']);
 }
-const closeAll = () => { window.ExamLive?.stop(); st.edit = st.tpl = st.view = st.corner = st.sheet = st.imp = st.pick = st.undo = null; st.sure = false; };
+const closeAll = () => { window.ExamLive?.stop(); st.edit = st.tpl = st.view = st.corner = st.sheet = st.imp = st.pick = st.undo = st.rep = null; st.sure = false; };
 let xl;
 const loadX = () => xl ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => { xl = null; no(); }; document.head.append(s); });
 const table = id => {
@@ -398,9 +399,9 @@ function book(id) {
   const ex = data.exams[id], tpl = data.templates[ex.tpl], L = letters(tpl), R = sorted(id), lab = s => [...(s || '')].map(o => L[o]).join(', '), N = Array.from({ length: ex.n }, (_, i) => i), an = analyse(id, R), most = tpl ? Math.max(...N.map(i => optsOf(tpl, i + 1))) : 0;
   return [{ name: 'คะแนน', w: [14, 30, 10, 10, 10, 10, 10], rows: table(id) },
     { name: 'คำตอบรายข้อ', w: [14, 30], rows: [['เลขประจำตัว', 'ชื่อ', ...N.map(i => 'ข้อ ' + (i + 1))], ['เฉลย', '', ...N.map(i => lab(ex.key[i]))], ...R.map(r => [r.id, r.name, ...N.map(i => lab(r.ans[i]))])] },
-    { name: 'วิเคราะห์ข้อสอบ', w: [6, 8, 12, 18, 14, 18, 10, 10, 14, 14], rows: [['ข้อ', 'เฉลย', 'ตอบถูก (คน)', 'ค่าความยากง่าย (p)', 'ระดับ', 'ค่าอำนาจจำแนก (r)', 'คุณภาพ', 'สรุป', 'ถูกในกลุ่มสูง', 'ถูกในกลุ่มต่ำ', ...L.slice(0, most).map(l => 'เลือก ' + l)],
-      ...N.filter(i => an.items[i]).map(i => { const x = an.items[i]; return [i + 1, lab(ex.key[i]), R.filter(r => right(r.ans[i] || '', ex.key[i])).length, x.p, x.level, x.r ?? '', x.power, x.verdict, +x.h.toFixed(2), +x.l.toFixed(2), ...Array.from({ length: most }, (_, o) => R.filter(r => (r.ans[i] || '').includes(o)).length)]; }),
-      [], [`p = ตอบถูก ÷ ผู้สอบทั้งหมด ${an.N} คน   r = (ถูกในกลุ่มสูง − ถูกในกลุ่มต่ำ) ÷ ${an.k} คนต่อกลุ่ม`]] }];
+    { name: 'วิเคราะห์ข้อสอบ', w: [6, 8, 12, 18, 14, 18, 10, 10, 14, 14], rows: [['ข้อ', 'เฉลย', 'ตอบถูกทั้งหมด (คน)', 'ค่าความยากง่าย (p)', 'ระดับ', 'ค่าอำนาจจำแนก (r)', 'คุณภาพ', 'สรุป', 'กลุ่มสูง (H)', 'กลุ่มต่ำ (L)', 'R = H + L', ...L.slice(0, most).map(l => 'เลือก ' + l)],
+      ...N.filter(i => an.items[i]).map(i => { const x = an.items[i]; return [i + 1, lab(ex.key[i]), R.filter(r => right(r.ans[i] || '', ex.key[i])).length, x.p, x.level, x.r ?? '', x.power, x.verdict, x.h, x.l, x.R, ...Array.from({ length: most }, (_, o) => R.filter(r => (r.ans[i] || '').includes(o)).length)]; }),
+      [], [`ผู้สอบ ${an.N} คน กลุ่มละ ${an.k} คน   p = R ÷ ${2 * an.k}   r = (H − L) ÷ ${an.k}`]] }];
 }
 /* save a file from Claude's page or from a plain website */
 async function saveFile(name, bytes, type) {
@@ -493,6 +494,12 @@ const act = {
     if (Object.keys(set).length) putRecs(st.exam, gone); st.undo = { exam: st.exam, set }; st.pick = null; st.sure = false; render(); scrollTo(0, 0);
   },
   undoDel() { const u = st.undo; st.undo = null; putRecs(u.exam, u.set); render(); toast('นำคะแนนกลับมาแล้ว'); },
+  rep() { st.rep = { no: '1', title: data.exams[st.exam].name }; const y = scrollY; render(); scrollTo(0, y); $('#rtitle').focus({ preventScroll: true }); }, repNo() { st.rep = null; const y = scrollY; render(); scrollTo(0, y); },
+  async repGo(_, el) {
+    el.disabled = true; toast('กำลังสร้าง PDF', 20000);
+    try { const o = { no: st.rep.no.trim() || '1', title: st.rep.title.trim() || data.exams[st.exam].name }; await saveFile(`วิเคราะห์ข้อสอบ ${o.title}.pdf`, await Report.items(analyse(st.exam), o), 'application/pdf'); toast('สร้าง PDF แล้ว'); }
+    catch (e) { console.error(e); toast(e?.code === 'declined' ? 'ยกเลิกการดาวน์โหลดแล้ว' : 'สร้าง PDF ไม่สำเร็จ ลองใหม่อีกครั้ง'); } finally { el.disabled = false; }
+  },
   toItems() { ($('#items') || $('#main')).closest('.stackv')?.scrollIntoView({ behavior: 'smooth' }); },
   impNo() { st.imp = null; render(); },
   async signIn() { try { await Cloud.signIn(); location.reload(); } catch (e) { console.error(e); if (!/popup-closed|cancelled-popup/.test(e?.code)) toast(e?.code === 'auth/unauthorized-domain' ? 'ยังไม่ได้เพิ่มโดเมนของเว็บนี้ใน Firebase Authentication' : e?.code === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ อนุญาตป๊อปอัปแล้วลองใหม่' : 'เข้าสู่ระบบไม่สำเร็จ', 8000); } },
@@ -509,6 +516,7 @@ main.addEventListener('input', e => {
   const k = e.target.dataset.in, v = e.target.value, it = st.queue[st.cur]; if (!k) return;
   if (k === 'tname') st.tpl.name = v; if (k === 'ename') st.edit.name = v; if (k === 'eroster') { st.edit.roster = v; $('#rnote').textContent = rosterNote(st.edit); }
   if (k === 'sh') { const f = e.target.dataset.k; st.sheet[f] = ['n', 'opts', 'digits'].includes(f) ? Math.max(f === 'digits' ? 0 : 1, Math.round(+v) || 0) : v; if (f !== 'name') drawSheet(); }
+  if (k === 'rno') st.rep.no = v; if (k === 'rtitle') st.rep.title = v;
   if (k === 'vid') st.view.id = v.trim(); if (k === 'vname') st.view.name = v; if (k === 'sname') it.name = v;
   if (k === 'sid') { it.id = v.trim(); const n = nameOf(data.exams[st.exam], it.id); if (n) { it.name = n; $('#sname').value = n; } $('#idnote').innerHTML = idNote(it); $('#saveb').textContent = clash(it) ? 'บันทึกทับของเดิม' : 'บันทึกคะแนน'; }
 });
@@ -538,7 +546,7 @@ main.addEventListener('change', e => {
   if (c === 'weak') { st.weak = el.checked; const y = scrollY; render(); scrollTo(0, y); }
   if (c === 'imap') { st.imp.map[el.dataset.k] = +v; render(); }
   if (c === 'isheet') { st.imp.at = +v; st.imp.map = Roster.guess(st.imp.sheets[+v].rows); render(); }
-  if (c === 'exam') { st.exam = v; st.pick = st.undo = null; st.sure = false; render(); }
+  if (c === 'exam') { st.exam = v; st.pick = st.undo = st.rep = null; st.sure = false; render(); }
   if (c === 'sure') { st.queue[st.cur].sure = el.checked; $('#saveb').disabled = !el.checked; }
   if (c === 't') st.tpl[el.dataset.k] = v;
   if (c === 'etpl') { st.edit.tpl = v; st.edit.n = Math.min(st.edit.n || 999, maxQ(data.templates[v])); render(); }

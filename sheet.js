@@ -59,13 +59,7 @@ const Sheet = (() => {
   }
   /* one-page A4 PDF holding the sheet as a 300 dpi picture */
   async function pdf(q) {
-    const cv = await draw(document.createElement('canvas'), q, 300 / 25.4), blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92)), img = new Uint8Array(await blob.arrayBuffer());
-    const enc = new TextEncoder(), parts = [], at = []; let len = 0; const add = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; }, obj = (n, d) => { at[n] = len; add(`${n} 0 obj\n${d}\nendobj\n`); };
-    add('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None>>>>'); obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>');
-    obj(3, '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.276 841.89]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>'); const c = 'q 595.276 0 0 841.89 0 0 cm /I Do Q'; obj(4, `<</Length ${c.length}>>stream\n${c}\nendstream`);
-    at[5] = len; add(`5 0 obj\n<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>stream\n`); add(img); add('\nendstream\nendobj\n');
-    const x = len; add(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(i => String(at[i]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
-    const out = new Uint8Array(len); let o = 0; for (const b of parts) { out.set(b, o); o += b.length; } return out;
+    return Report.pdf([await draw(document.createElement('canvas'), q, 300 / 25.4)]);
   }
   return { DEF, limits, layout, draw, template, pdf };
 })();

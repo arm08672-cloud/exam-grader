@@ -43,6 +43,7 @@ Settings → Pages → Source เลือก **Deploy from a branch** → branc
 | `sheet.js` | สร้างกระดาษคำตอบ PDF และแม่แบบ |
 | `roster.js` | นำเข้ารายชื่อจาก Excel |
 | `analysis.js` | ค่าความยากง่ายและอำนาจจำแนก |
+| `report.js` | ส่งออกผลวิเคราะห์ข้อสอบเป็น PDF |
 | `cloud.js`, `config.js`, `firestore.rules` | เก็บข้อมูลบน Firebase และส่งคะแนนไป Google Sheets |
 | `omr.js` | หามุมกระดาษ เรียนรู้แม่แบบ จัดแนวรูป อ่านรอยฝน |
 | `sample-*.jpg` | รูปจำลองสำหรับปุ่มทดลอง |
