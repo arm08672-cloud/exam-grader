@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ตรวจข้อสอบด้วยกล้อง</title>
+<meta name="claude:search" content="A Thai phone tool for teachers that grades multiple-choice answer sheets from photos. The teacher photographs a blank sheet to teach the app its layout, sets the answer key, then photographs student sheets to get scores, item analysis and an Excel file. White and rose, like a printed bubble sheet. Also known as an OMR scanner or bubble sheet grader.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1518);--ink:light-dark(#2a2226,#f6eaee);--soft:light-dark(#fdebf0,#33222a);--line:light-dark(#efc3d0,#5b3a47);--rose:light-dark(#b81f52,#ff8fb0);--mute:light-dark(#6d5860,#c9aab5);--btn:light-dark(#2a2226,#f6eaee);--onbtn:light-dark(#fff,#1d1518);--ok:light-dark(#11703f,#74d9a1);--bad:light-dark(#c01f1f,#ff9a8f);--warn:light-dark(#ffe27a,#6a5200)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Thai",Sarabun,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.3;margin:0}h1{font-size:clamp(24px,5vw,34px)}h2{font-size:20px}h3{font-size:17px}p{margin:0}
+button,select,input,textarea,.file{font:inherit;color:inherit;border-radius:10px}
+button,.file{min-height:44px;padding:8px 16px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.main{background:var(--btn);color:var(--onbtn);border-color:var(--btn)}.big{min-height:56px;font-size:18px}
+button:disabled{opacity:.45;cursor:default}.file input{position:absolute;opacity:0;width:1px;height:1px}
+:focus-visible,.file:focus-within{outline:3px solid var(--rose);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);background:var(--bg)}input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--rose)}
+label{display:grid;gap:4px;font-weight:500}small,.mute{color:var(--mute);font-size:14px;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row>.grow{flex:1 1 160px}.stackv{display:grid;gap:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--soft);padding:14px max(4vw,16px) 0}
+header>div,main{max-width:1120px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px}
+nav button{border:0;border-radius:12px 12px 0 0;background:none;padding:8px 4px;font-weight:500}
+nav button[aria-current=page]{background:var(--bg);color:var(--rose);font-weight:700}
+main{padding:22px max(4vw,16px) 90px}@media(min-width:1200px){main{padding-inline:0}}
+#toast{position:fixed;left:50%;bottom:18px;translate:-50% 0;background:var(--btn);color:var(--onbtn);padding:10px 18px;border-radius:12px;width:max-content;max-width:90vw;z-index:9}#toast:empty{display:none}
+</style>
+<header><div><div class="top"><h1>ตรวจข้อสอบด้วยกล้อง</h1><small id="where">กำลังเปิดข้อมูล…</small></div>
+<nav id="nav" aria-label="เมนูหลัก"></nav></div></header>
+<style>
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.steps li{background:var(--soft);border-radius:16px;padding:18px;display:grid;gap:8px;align-content:start}
+.steps svg{width:100%;height:120px;color:var(--rose)}
+.list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.item{display:flex;gap:14px;align-items:center;justify-content:space-between;border-bottom:1.5px solid var(--line);padding:12px 0;flex-wrap:wrap}.item>div:first-child{flex:1 1 200px}
+.two{display:grid;gap:24px}@media(min-width:860px){.two{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.stage{position:relative;background:var(--soft);border-radius:12px;overflow:auto;max-height:82vh}.stage>div{position:relative}.stage canvas{display:block;width:100%}.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.stage .h{cursor:grab;touch-action:none}
+.note{background:var(--warn);border-radius:12px;padding:12px 16px}.info{background:var(--soft);border-radius:12px;padding:12px 16px}
+.key{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,248px),1fr));gap:2px 22px}
+.q{display:flex;align-items:center;gap:5px;padding:3px 0}.q>b{width:34px;text-align:right;padding-right:6px;font-variant-numeric:tabular-nums}
+.q button{min-height:40px;width:40px;padding:0;border-radius:50%;font-weight:500}.q button[aria-pressed=true]{background:var(--btn);color:var(--onbtn);border-color:var(--btn)}
+.q.sm button{width:36px;min-height:36px}.q button.k{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ok)}
+.score{font-size:52px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.score small{font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;background:var(--soft);border-radius:16px;padding:16px}.stats b{display:block;font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:4px 24px}.bar{display:grid;grid-template-columns:30px 1fr 46px;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.bar i{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--v);background:var(--rose)}.bar span{text-align:right}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 6px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}td button{min-height:38px;padding:4px 12px}
+details summary{cursor:pointer;font-weight:600;padding:8px 0}
+progress{width:100%;height:12px;accent-color:var(--rose)}
+</style>
+<main id="main"></main>
+<div id="toast" role="status"></div>
+<script src="omr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

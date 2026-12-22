@@ -1,0 +1,7 @@
+tests/*.png
+tests/*.jpg
+tests/*.json
+tests/*.html
+tests/*.pdf
+__pycache__/
+.DS_Store
