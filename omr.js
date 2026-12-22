@@ -119,7 +119,47 @@ const OMR = (() => {
     let k = 0; a.forEach((p, i) => { if (p[0] + p[1] < a[k][0] + a[k][1]) k = i; });
     return [0, 1, 2, 3].map(i => a[(k + i) % 4]);
   }
+  /* four solid black squares printed near the corners; returns their centres or null */
+  function findMarks(g) {
+    const s = resize(g, 900), im = ink(s), { w, h } = s, k = g.w / w, m = new Uint8Array(w * h), c = [];
+    for (let i = 0; i < m.length; i++) m[i] = im.d[i] > .5 ? 1 : 0;
+    for (const o of components(m, w, h)) {
+      const bw = o.x1 - o.x0 + 1, bh = o.y1 - o.y0 + 1;
+      if (Math.min(bw, bh) < w * .012 || Math.max(bw, bh) > w * .08 || bw / bh > 1.7 || bh / bw > 1.7 || o.n / (bw * bh) < .62) continue;
+      let sx = 0, sy = 0; const p = [];
+      for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) if (o.lab[y * w + x] === o.id) { sx += x; sy += y; p.push([x, y]); }
+      const x = sx / o.n, y = sy / o.n;
+      // whiten by the covariance, so a tilted square still has far corners (2.45) and any filled oval does not (2.0)
+      let xx = 0, yy = 0, xy = 0; for (const [a, b] of p) { xx += (a - x) ** 2; yy += (b - y) ** 2; xy += (a - x) * (b - y); }
+      xx /= o.n; yy /= o.n; xy /= o.n;
+      const q = [0, 0, 0, 0], D = xx * yy - xy * xy; if (D < 1) continue;
+      for (const [a, b] of p) { const u = a - x, v = b - y, i = (u > 0 ? 1 : 0) + (v > 0 ? 2 : 0), d = Math.sqrt((yy * u * u - 2 * xy * u * v + xx * v * v) / D); if (d > q[i]) q[i] = d; }
+      if (q.reduce((a, b) => a + b) / 4 < 2.2) continue;
+      c.push({ x: x + .5, y: y + .5, s: Math.sqrt(o.n) });
+    }
+    c.sort((a, b) => b.s - a.s); c.length = Math.min(c.length, 26);
+    let best = null, bv = 0; const n = c.length, L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let d = b + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+      if (c[e].s < c[a].s * .62) continue;
+      const q = order([a, b, d, e].map(i => [c[i].x, c[i].y])), S = [0, 1, 2, 3].map(i => L(q[i], q[(i + 1) % 4])), A = area(q);
+      if (A < w * h * .15 || S[0] / S[2] < .7 || S[0] / S[2] > 1.43 || S[1] / S[3] < .7 || S[1] / S[3] > 1.43) continue;
+      const r = L(q[0], q[2]) / L(q[1], q[3]); if (r < .8 || r > 1.25) continue;
+      const v = A * (c[e].s / c[a].s); if (v > bv) { bv = v; best = q; }
+    }
+    return best && best.map(p => [p[0] * k, p[1] * k]);
+  }
+  /* the squares sit inside the page, so the working frame is their rectangle plus a fixed margin */
+  function frame(marks) {
+    const L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), r = (L(marks[0], marks[3]) + L(marks[1], marks[2])) / (L(marks[0], marks[1]) + L(marks[3], marks[2]));
+    const land = r < 1, w = 1000, h = w * r, m = (land ? h : w) * .08, H = homography([[0, 0], [w, 0], [w, h], [0, h]], marks);
+    return [[-m, -m], [w + m, -m], [w + m, h + m], [-m, h + m]].map(p => apply(H, ...p));
+  }
+  /* corners to work with: black squares first, paper edges otherwise */
   function findPage(g) {
+    const m = findMarks(g), e = findEdges(g);
+    return m ? { ok: true, marks: m, corners: frame(m), edges: e.corners, alts: [e.corners, ...e.alts] } : { ...e, marks: null, edges: e.corners };
+  }
+  function findEdges(g) {
     const s = resize(g, 360), { w, h, d } = s, k = g.w / w, N = w * h;
     const full = { ok: false, corners: [[0, 0], [g.w, 0], [g.w, g.h], [0, g.h]] };
     const hist = new Float64Array(256); let sum = 0;
@@ -462,6 +502,6 @@ const OMR = (() => {
     if (s < t * .55) return { a: [i], flag: 'erased' };
     return { a: o.filter(p => p[0] >= Math.max(T * .85, t * .55)).map(p => p[1]).sort((p, q) => p - q), flag: 'multi' };
   }
-  return { W, gray, resize, findPage, order, detect, pageHeight, refMap, refInk, base, read, centre, warp, homography, rect, apply, localShift, ink };
+  return { W, gray, resize, findPage, findMarks, frame, order, detect, pageHeight, refMap, refInk, base, read, centre, warp, homography, rect, apply, localShift, ink };
 })();
 if (typeof module !== 'undefined') module.exports = OMR;
