@@ -252,7 +252,7 @@ function resultsView() {
   return `<div class="stackv"><label>ชุดข้อสอบ<select id="exam" data-ch="exam">${byTime(data.exams).map(([k, e]) => `<option value="${esc(k)}" ${k === id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label>
   ${!n ? undoBar(id) + '<p>ชุดนี้ยังไม่มีคะแนน</p><div class="row"><button class="main" data-act="tab" data-v="scan">ไปตรวจ</button></div>' : `
   <div class="stats"><div><b>${n}</b>คน</div><div><b>${avg.toFixed(1)}</b>เฉลี่ยจาก ${max}</div><div><b>${Math.max(...P)}</b>สูงสุด</div><div><b>${Math.min(...P)}</b>ต่ำสุด</div><div><b>${sd.toFixed(1)}</b>ส่วนเบี่ยงเบน</div></div>
-  <div class="row"><button class="main" data-act="xlsx">ดาวน์โหลด Excel</button><button data-act="toItems">วิเคราะห์ข้อสอบ</button><button data-act="copy">คัดลอกตาราง</button>${st.pick ? '' : '<button data-act="pick">เลือกลบคะแนน</button>'}</div>
+  <div class="row"><button class="main" data-act="xlsx">ดาวน์โหลด Excel</button>${mode === 'db' && !slow ? `<button data-act="gsheet">${ex.sheet ? 'อัปเดต Google Sheets' : 'ส่งไป Google Sheets'}</button>${ex.sheet ? `<a class="file" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${esc(encodeURIComponent(ex.sheet))}/edit">เปิดชีต</a>` : ''}` : ''}<button data-act="toItems">วิเคราะห์ข้อสอบ</button><button data-act="copy">คัดลอกตาราง</button>${st.pick ? '' : '<button data-act="pick">เลือกลบคะแนน</button>'}</div>
   ${undoBar(id)}${st.pick ? pickBar(id, R) : ''}
   <table><thead><tr><th>เลขประจำตัว</th><th>ชื่อ</th><th class="n">คะแนน</th><th class="n">${st.pick ? 'ลบ' : ''}</th></tr></thead><tbody>${R.map(r => `<tr><td>${esc(r.id || '–')}</td><td>${esc(r.name)}</td><td class="n"><b>${r.g.pts}</b></td><td class="n">${st.pick ? `<label class="tick"><input type="checkbox" data-ch="pick" value="${esc(r.rid)}" aria-label="เลือก ${esc(r.id)} ${esc(r.name)}" ${st.pick.has(r.rid) ? 'checked' : ''}></label>` : `<button data-act="view" data-v="${esc(r.rid)}">ดู</button>`}</td></tr>`).join('')}</tbody></table>
   ${miss.length ? `<details><summary>ยังไม่ได้ตรวจ ${miss.length} คน</summary><p>${miss.map(m => esc(m.id + ' ' + m.name)).join('<br>')}</p></details>` : ''}
@@ -393,6 +393,15 @@ const table = id => {
   const ro = roster(data.exams[id]), has = k => ro.some(s => s[k]), more = [['room', 'ห้อง'], ['no', 'เลขที่']].filter(([k]) => has(k));
   return [['เลขประจำตัว', 'ชื่อ', ...more.map(m => m[1]), 'ข้อที่ถูก', 'คะแนน', 'คะแนนเต็ม'], ...sorted(id).map(r => { const s = ro.find(x => same(x.id, r.id)) || {}; return [r.id, r.name, ...more.map(([k]) => s[k] || ''), r.g.ok, r.g.pts, r.g.max]; })];
 };
+/* the three tables that go to Excel and to Google Sheets */
+function book(id) {
+  const ex = data.exams[id], tpl = data.templates[ex.tpl], L = letters(tpl), R = sorted(id), lab = s => [...(s || '')].map(o => L[o]).join(', '), N = Array.from({ length: ex.n }, (_, i) => i), an = analyse(id, R), most = tpl ? Math.max(...N.map(i => optsOf(tpl, i + 1))) : 0;
+  return [{ name: 'คะแนน', w: [14, 30, 10, 10, 10, 10, 10], rows: table(id) },
+    { name: 'คำตอบรายข้อ', w: [14, 30], rows: [['เลขประจำตัว', 'ชื่อ', ...N.map(i => 'ข้อ ' + (i + 1))], ['เฉลย', '', ...N.map(i => lab(ex.key[i]))], ...R.map(r => [r.id, r.name, ...N.map(i => lab(r.ans[i]))])] },
+    { name: 'วิเคราะห์ข้อสอบ', w: [6, 8, 12, 18, 14, 18, 10, 10, 14, 14], rows: [['ข้อ', 'เฉลย', 'ตอบถูก (คน)', 'ค่าความยากง่าย (p)', 'ระดับ', 'ค่าอำนาจจำแนก (r)', 'คุณภาพ', 'สรุป', 'ถูกในกลุ่มสูง', 'ถูกในกลุ่มต่ำ', ...L.slice(0, most).map(l => 'เลือก ' + l)],
+      ...N.filter(i => an.items[i]).map(i => { const x = an.items[i]; return [i + 1, lab(ex.key[i]), R.filter(r => right(r.ans[i] || '', ex.key[i])).length, x.p, x.level, x.r ?? '', x.power, x.verdict, +x.h.toFixed(2), +x.l.toFixed(2), ...Array.from({ length: most }, (_, o) => R.filter(r => (r.ans[i] || '').includes(o)).length)]; }),
+      [], [`p = ตอบถูก ÷ ผู้สอบทั้งหมด ${an.N} คน   r = (ถูกในกลุ่มสูง − ถูกในกลุ่มต่ำ) ÷ ${an.k} คนต่อกลุ่ม`]] }];
+}
 /* save a file from Claude's page or from a plain website */
 async function saveFile(name, bytes, type) {
   const filename = name.replace(/[\\/:*?"<>|]/g, '-');
@@ -450,14 +459,23 @@ const act = {
   async copy() { try { await navigator.clipboard.writeText(table(st.exam).map(r => r.map(c => String(c).replace(/[\t\n]/g, ' ')).join('\t')).join('\n')); toast('คัดลอกแล้ว วางใน Excel หรือ Google Sheets ได้เลย'); } catch { toast('เบราว์เซอร์ไม่อนุญาตให้คัดลอก'); } },
   async xlsx() {
     try {
-      await loadX();
-      const id = st.exam, ex = data.exams[id], L = letters(data.templates[ex.tpl]), wb = XLSX.utils.book_new(), R = sorted(id), lab = s => [...(s || '')].map(o => L[o]).join(', '), N = Array.from({ length: ex.n }, (_, i) => i), an = analyse(id, R);
-      const add = (rows, name, w) => { const s = XLSX.utils.aoa_to_sheet(rows); s['!cols'] = w.map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, s, name); };
-      add(table(id), 'คะแนน', [14, 30, 10, 10, 10, 10, 10]);
-      add([['เลขประจำตัว', 'ชื่อ', ...N.map(i => 'ข้อ ' + (i + 1))], ['เฉลย', '', ...N.map(i => lab(ex.key[i]))], ...R.map(r => [r.id, r.name, ...N.map(i => lab(r.ans[i]))])], 'คำตอบรายข้อ', [14, 30]);
-      add([['ข้อ', 'เฉลย', 'ตอบถูก (คน)', 'ค่าความยากง่าย (p)', 'ระดับ', 'ค่าอำนาจจำแนก (r)', 'คุณภาพ', 'สรุป', 'ถูกในกลุ่มสูง', 'ถูกในกลุ่มต่ำ', ...L.slice(0, Math.max(...N.map(i => optsOf(data.templates[ex.tpl], i + 1)))).map(l => 'เลือก ' + l)], ...N.filter(i => an.items[i]).map(i => { const x = an.items[i]; return [i + 1, lab(ex.key[i]), R.filter(r => right(r.ans[i] || '', ex.key[i])).length, x.p, x.level, x.r ?? '', x.power, x.verdict, +x.h.toFixed(2), +x.l.toFixed(2), ...Array.from({ length: Math.max(...N.map(q => optsOf(data.templates[ex.tpl], q + 1))) }, (_, o) => R.filter(r => (r.ans[i] || '').includes(o)).length)]; }), [], [`p = ตอบถูก ÷ ผู้สอบทั้งหมด ${an.N} คน   r = (ถูกในกลุ่มสูง − ถูกในกลุ่มต่ำ) ÷ ${an.k} คนต่อกลุ่ม`]], 'วิเคราะห์ข้อสอบ', [6, 8, 12, 18, 14, 18, 10, 10, 14, 14]);
-      await saveFile(`คะแนน ${ex.name}.xlsx`, new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      await loadX(); const wb = XLSX.utils.book_new();
+      for (const t of book(st.exam)) { const s = XLSX.utils.aoa_to_sheet(t.rows); s['!cols'] = t.w.map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, s, t.name); }
+      await saveFile(`คะแนน ${data.exams[st.exam].name}.xlsx`, new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     } catch (e) { console.error(e); if (e?.code !== 'declined') toast('ดาวน์โหลดไม่สำเร็จ ใช้ “คัดลอกตาราง” แทนได้'); }
+  },
+  async gsheet(_, el) {
+    const id = st.exam, ex = data.exams[id]; el.disabled = true;
+    try {
+      const ok = Cloud.drive();              // opens Google's window, so it must come first in the click
+      await ok; toast('กำลังส่งไป Google Sheets', 30000);
+      const sheet = await Cloud.sheet(`คะแนน ${ex.name}`, book(id), ex.sheet);
+      if (data.exams[id] && data.exams[id].sheet !== sheet) put('exams', id, { ...data.exams[id], sheet });
+      toast('ส่งแล้ว กด “เปิดชีต” เพื่อดู'); if (!busy()) render();
+    } catch (e) {
+      console.error(e); const c = e?.code || '';
+      toast(/popup-closed|cancelled-popup/.test(c) ? 'ยกเลิกการส่งแล้ว' : c === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างของ Google อนุญาตป๊อปอัปแล้วลองใหม่' : c === 'api-off' ? 'ยังไม่ได้เปิด Google Sheets API ในโปรเจกต์ ดูขั้นตอนใน README' : c === 'no-scope' ? 'Google ยังไม่ให้สิทธิ์สร้างไฟล์ กดส่งอีกครั้งแล้วติ๊กอนุญาต Google Drive' : c === 'auth/user-mismatch' ? 'เลือกบัญชี Google เดียวกับที่เข้าสู่ระบบ' : 'ส่งไป Google Sheets ไม่สำเร็จ ลองใหม่หรือดาวน์โหลด Excel แทน', 8000);
+    } finally { el.disabled = false; }
   },
   newSheet() { act.tab('templates'); st.sheet = { ...Sheet.DEF, name: '' }; render(); },
   editSheet(v) { const t = data.templates[v]; st.sheet = { ...Sheet.DEF, ...t.sheet, name: '' }; render(); scrollTo(0, 0); },
