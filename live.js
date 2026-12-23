@@ -20,8 +20,9 @@ window.ExamLive = (() => {
     $('#lauto').onchange = e => me.auto = e.target.checked;
     count(); scrollTo(0, 0);
     try {
-      const [tpl, stream] = await Promise.all([prepared(ex.tpl), navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } })]);
+      const names = A().ensure(ex), [tpl, stream] = await Promise.all([prepared(ex.tpl), navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } })]);
       if (L !== me) return stream.getTracks().forEach(t => t.stop());   // closed while the browser was asking
+      await names; if (L !== me) return stream.getTracks().forEach(t => t.stop());
       me.tpl = tpl; me.stream = stream; me.track = stream.getVideoTracks()[0];
       me.track.onended = () => L === me && end('กล้องหยุดทำงาน');
       const v = me.video = $('#lv'); v.srcObject = stream; await v.play();
@@ -52,7 +53,7 @@ window.ExamLive = (() => {
     me.gone = 0;
     if (m.state === 'move') { draw(m.pts); return say('ถือให้นิ่ง'); }
     const { r } = m;
-    if (r.score < 1) { me.first = null; me.tries++; draw(m.pts); return say(me.tries > 3 ? 'ยังอ่านไม่ได้ ขยับให้ตรงและใกล้ขึ้น หรือตรวจว่าใช้แม่แบบถูก' : 'กำลังอ่าน'); }
+    if (r.score < 1) { me.first = null; me.tries++; draw(m.pts); return say(me.tries > 3 ? 'ยังอ่านไม่ได้ ขยับให้ตรงและใกล้ขึ้น หรือตรวจว่าใช้กระดาษคำตอบถูกชุด' : 'กำลังอ่าน'); }
     const it = {}; A().fill(it, r, me.ex);
     draw(m.pts, it);
     const sig = it.id + '|' + it.ans.join();
@@ -68,7 +69,7 @@ window.ExamLive = (() => {
     if (had && had[1].a === a) { me.last = null; show(it, g, 'มีคะแนนนี้อยู่แล้ว ไม่ได้บันทึกซ้ำ'); say('เปลี่ยนแผ่นต่อไปได้'); return sound(1); }
     if (me.pend.some(p => p.sig === me.sig)) { me.last = null; show(it, g, 'แผ่นนี้เก็บไว้รอตรวจแล้ว', 1); return sound(1); }
     it.sig = me.sig; const n = doubts(it).length;
-    const why = had ? 'เลขนี้มีคะแนนอยู่แล้วแต่คำตอบไม่เหมือนเดิม' : !/^\d+$/.test(it.id) ? 'อ่านเลขประจำตัวไม่ครบ' : n ? `มี ${n} ข้อที่ควรดู` : !sure ? 'มีข้อที่อ่านได้ไม่แน่นอน' : !me.auto ? 'รอยืนยัน' : '';
+    const why = had ? 'เลขนี้มีคะแนนอยู่แล้วแต่คำตอบไม่เหมือนเดิม' : !/^\d+$/.test(it.id) ? 'อ่านเลขประจำตัวไม่ครบ' : A().stranger(it, me.ex) ? 'ไม่พบเลขนี้ในรายชื่อของชุดนี้' : n ? `มี ${n} ข้อที่ควรดู` : !sure ? 'มีข้อที่อ่านได้ไม่แน่นอน' : !me.auto ? 'รอยืนยัน' : '';
     if (why) {                            // keep the frame so the corners can still be adjusted later
       me.last = { it }; me.pend.push(it); const c = document.createElement('canvas'); c.width = me.cv.width; c.height = me.cv.height; c.getContext('2d').drawImage(me.cv, 0, 0); c.toBlob(b => it.f = b, 'image/jpeg', .85);
       show(it, g, why + ' เก็บไว้ให้ตรวจตอนปิดกล้อง', 1); sound(0);

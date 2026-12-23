@@ -1,9 +1,31 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // each teacher can reach only their own data
+    // put the administrator's own Google address here before publishing
+    function admin() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'ADMIN_EMAIL';
+    }
+    function teacher() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/school/main/teachers/$(request.auth.token.email.lower()));
+    }
+    // exams and scores: each teacher can reach only their own
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // student list of the school: the administrator edits, listed teachers read
+    match /school/main/roomindex/{id} {
+      allow read: if admin() || teacher();
+      allow write: if admin();
+    }
+    match /school/main/students/{id} {
+      allow read: if admin() || teacher();
+      allow write: if admin();
+    }
+    // who may read the student list
+    match /school/main/teachers/{email} {
+      allow read, write: if admin();
     }
   }
 }

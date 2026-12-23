@@ -9,14 +9,36 @@ window.Cloud = (() => {
     app = a.initializeApp(window.FIREBASE_CONFIG); auth = A.getAuth(app);
     try { fs = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); } catch { fs = F.getFirestore(app); }
     const user = await new Promise((ok, no) => { const off = A.onAuthStateChanged(auth, u => { off(); ok(u); }, no); });
-    return { user, collection: user && (name => collection(user.uid, name)) };
+    return { user, collection: user && (name => collection(F.collection(fs, 'users', user.uid, name), name)), school: user && school(user) };
   }
   /* Firestore has no nested arrays, so whole documents travel as JSON; results stay a map so two devices can add at once */
-  function collection(uid, name) {
-    const ref = F.collection(fs, 'users', uid, name), raw = name === 'results';
+  function collection(ref, name) {
+    const raw = name === 'results';
     return {
-      doc: id => { const d = F.doc(ref, id); return { set: o => F.setDoc(d, raw ? o : { json: JSON.stringify(o) }), update: o => F.setDoc(d, o, { merge: true }), delete: () => F.deleteDoc(d) }; },
+      doc: id => { const d = F.doc(ref, id); const open = s => s.exists() ? (raw ? s.data() : JSON.parse(s.data().json)) : null;
+        return {
+          /* a copy already on this device with the wanted stamp costs no read */
+          load: async t => { try { const v = open(await F.getDocFromCache(d)); if (v && v.t === t) return v; } catch { } return open(await F.getDoc(d)); },
+          set: o => F.setDoc(d, raw ? o : { json: JSON.stringify(o) }), update: o => F.setDoc(d, o, { merge: true }), delete: () => F.deleteDoc(d) }; },
+      loadAll: async () => (await F.getDocs(ref)).docs.map(d => [d.id, JSON.parse(d.data().json)]),
       onSnapshot: (ok, no) => F.onSnapshot(ref, { includeMetadataChanges: true }, s => ok({ metadata: s.metadata, docs: s.docs.map(d => ({ id: d.id, data: () => { const v = d.data(); return raw ? v : JSON.parse(v.json); } })) }), no)
+    };
+  }
+  /* the student list everyone shares. The database rules decide who may do what; this only finds out, so no address is written here */
+  function school(user) {
+    const col = n => F.collection(fs, 'school', 'main', n), list = col('teachers'), KEY = 'omr-role-' + user.uid, denied = e => { if (e?.code !== 'permission-denied') throw e; };
+    return {
+      email: user.email, collection: n => collection(col(n), n),
+      async role() {                       // {role: 'admin' | 'teacher' | 'none', teachers}
+        let role = 'none', teachers = [];
+        try {
+          const all = await F.getDocsFromServer(list).catch(denied);
+          if (all) { role = 'admin'; teachers = all.docs.map(d => d.id).sort(); } else if (await F.getDocFromServer(F.doc(col('roomindex'), 'all')).catch(denied)) role = 'teacher';
+          try { localStorage.setItem(KEY, role); } catch { }
+        } catch (e) { console.error(e); try { role = localStorage.getItem(KEY) || 'none'; } catch { } }   // offline: as last time
+        return { role, teachers };
+      },
+      allow: m => F.setDoc(F.doc(list, m), { t: Date.now() }), deny: m => F.deleteDoc(F.doc(list, m))
     };
   }
   async function signIn() { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); await A.signInWithPopup(auth, p); }
