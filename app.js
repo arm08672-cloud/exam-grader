@@ -81,6 +81,17 @@ function findLocal() {
   st.old = ops.length ? { ops, n } : null; return !!st.old;
 }
 
+/* ---------- install on the phone (public website only) ---------- */
+let offer = null; const web = !window.claude && location.protocol.startsWith('http'), alone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const apple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (web) {
+  navigator.serviceWorker?.register('sw.js').catch(e => console.warn(e));
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; if (st.tab === 'home' && !busy()) render(); });
+  addEventListener('appinstalled', () => { offer = null; toast('ติดตั้งแล้ว เปิดได้จากไอคอนบนหน้าจอ', 6000); if (st.tab === 'home' && !busy()) render(); });
+}
+const installRow = () => !web || alone() ? '' : offer ? `<button class="pickrow third" data-act="install"><img src="icons/icon.svg" width="44" height="44" alt=""><span style="flex:1"><b>ติดตั้งแอปลงเครื่องนี้</b><small>เปิดจากไอคอนบนหน้าจอได้เลย</small></span><i aria-hidden="true">›</i></button>`
+  : apple ? '<p class="mute">ติดตั้งบน iPhone หรือ iPad กดปุ่มแชร์ แล้วเลือก เพิ่มไปยังหน้าจอโฮม</p>' : '';
+
 /* ---------- state ---------- */
 const st = { tab: 'home', exam: null, edit: null, tpl: null, queue: [], cur: 0, work: null, view: null, zoom: false, all: false };
 const busy = () => st.live || st.edit || st.tpl || st.sheet || st.imp || st.room || st.view || st.queue.length || st.work;   // do not redraw under the teacher's hands
@@ -195,7 +206,7 @@ const art = [
 function homeView() {
   return `<div class="doors"><button class="door go" data-act="tab" data-v="pick"><svg viewBox="0 0 190 120" aria-hidden="true">${art[2]}</svg><b>ตรวจข้อสอบ</b><span>ถ่ายรูปกระดาษคำตอบ ดูคะแนน และวิเคราะห์ข้อสอบ</span></button>
   <button class="door" data-act="startNew"><svg viewBox="0 0 190 120" aria-hidden="true">${art[1]}</svg><b>สร้างชุดข้อสอบ</b><span>เตรียมกระดาษคำตอบ ตั้งเฉลย และเลือกห้องที่สอบ</span></button></div>
-  <button class="pickrow third" data-act="tab" data-v="people"><span><b>รายชื่อนักเรียน</b><small>${schoolN() ? `${schoolN().toLocaleString()} คน ${rooms().length} ห้อง` : canEdit() ? 'นำเข้าทั้งโรงเรียนจาก Excel ครั้งเดียว ใช้ได้ทุกชุดข้อสอบ' : ROLE()}</small></span><i aria-hidden="true">›</i></button>`;
+  <button class="pickrow third" data-act="tab" data-v="people"><span><b>รายชื่อนักเรียน</b><small>${schoolN() ? `${schoolN().toLocaleString()} คน ${rooms().length} ห้อง` : canEdit() ? 'นำเข้าทั้งโรงเรียนจาก Excel ครั้งเดียว ใช้ได้ทุกชุดข้อสอบ' : ROLE()}</small></span><i aria-hidden="true">›</i></button>${installRow()}`;
 }
 function pickView() {
   const l = byTime(data.exams);
@@ -663,6 +674,7 @@ const act = {
     el.disabled = true; try { await Promise.all(l.map(share.allow)); staff = [...new Set([...staff, ...l])].sort(); st.staff = true; render(); toast(`เพิ่มแล้ว ${l.length} คน`); } catch (e) { el.disabled = false; failed(e); }
   },
   async staffNo(v, el) { if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'แตะอีกครั้ง'; el.style.color = 'var(--bad)'; return; } try { await share.deny(v); staff = staff.filter(m => m !== v); st.staff = true; render(); toast('เอาออกแล้ว'); } catch (e) { failed(e); } },
+  async install() { const o = offer; if (!o) return; offer = null; o.prompt(); await o.userChoice.catch(() => { }); render(); },
   impNo() { st.imp = null; render(); },
   async signIn() { try { await Cloud.signIn(); location.reload(); } catch (e) { console.error(e); if (!/popup-closed|cancelled-popup/.test(e?.code)) toast(e?.code === 'auth/unauthorized-domain' ? 'ยังไม่ได้เพิ่มโดเมนของเว็บนี้ใน Firebase Authentication' : e?.code === 'auth/popup-blocked' ? 'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ อนุญาตป๊อปอัปแล้วลองใหม่' : 'เข้าสู่ระบบไม่สำเร็จ', 8000); } },
   async signOut() { toast('กำลังส่งข้อมูลที่ค้างแล้วออกจากระบบ', 20000); try { await Promise.race([Cloud.signOut(), new Promise((_, no) => setTimeout(() => no(1), 15000))]); location.reload(); } catch { toast('ยังออกไม่ได้เพราะมีข้อมูลค้างส่ง ต่ออินเทอร์เน็ตแล้วลองใหม่', 8000); } },
